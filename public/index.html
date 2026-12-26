@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>LIDON PVP</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #07080f;
+      --panel: #101322;
+      --panel-2: #171c31;
+      --line: rgba(255,255,255,.1);
+      --ink: #f4f6ff;
+      --muted: #9aa4c7;
+      --accent: #ff5a36;
+      --ok: #26c281;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    body { padding-bottom: 84px; }
+    .app { max-width: 680px; margin: 0 auto; padding: 16px 14px 24px; }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #161b30, #0d101c);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .brand { font-size: 20px; font-weight: 900; letter-spacing: .6px; }
+    .brand span { color: var(--accent); }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 16px; }
+    .stake-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--ink);
+      font-size: 15px;
+      margin-top: 8px;
+    }
+    .btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 0;
+      background: linear-gradient(135deg, var(--accent), #ff844b);
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .btn.sec { background: var(--panel-2); border: 1px solid var(--line); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+    .game-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .game-title { font-size: 16px; font-weight: 800; }
+    .game-meta { font-size: 12px; color: var(--muted); }
+    .row-actions { display: flex; gap: 8px; }
+    .row-actions .btn { margin-top: 0; padding: 10px 12px; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .stat .k { font-size: 12px; color: var(--muted); }
+    .stat .v { font-size: 20px; font-weight: 900; margin-top: 4px; }
+    .acct {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+    .nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: rgba(11, 14, 26, .95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+      z-index: 40;
+    }
+    .nav button {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 13px;
+      padding: 8px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .nav button.active { background: var(--panel-2); color: var(--ink); }
+    .viewer {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+    }
+    .viewer.open { display: flex; }
+    .viewer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .viewer iframe { flex: 1; width: 100%; border: 0; background: #05060c; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%);
+      background: #1b223d;
+      border: 1px solid rgba(255,255,255,.18);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 80;
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div>
+        <div class="brand">LIDON <span>PVP</span></div>
+        <div class="sub" id="userLabel">Connecting...</div>
+      </div>
+      <div class="pill" id="balPill">0.00 ETB</div>
+    </div>
+
+    <section class="page active" id="page-games">
+      <div class="card">
+        <h2>PvP Stake (20 – 10,000 ETB)</h2>
+        <div class="sub">Winner receives 80% of pot · Platform owner receives 20%</div>
+        <div class="stake-bar" id="presets">
+          <button class="chip on" data-stake="20">20</button>
+          <button class="chip" data-stake="100">100</button>
+          <button class="chip" data-stake="500">500</button>
+          <button class="chip" data-stake="1000">1,000</button>
+          <button class="chip" data-stake="5000">5,000</button>
+        </div>
+        <input id="stakeInput" type="number" min="20" max="10000" step="1" value="20" placeholder="Custom stake (20 - 10,000 ETB)" />
+        <input id="joinMatchInput" type="text" placeholder="Have a Match ID? Paste to join (e.g. m_abc123)" />
+        <button class="btn sec" id="joinByIdBtn">Join Match by ID</button>
+      </div>
+      <div class="grid" id="gamesGrid"></div>
+    </section>
+
+    <section class="page" id="page-wallet">
+      <div class="card">
+        <h2>Official Payment Accounts</h2>
+        <div class="acct">
+          <span><strong>Telebirr:</strong> <span id="telebirrAcct">0924484218</span></span>
+          <button class="chip" onclick="copyText('0924484218')">Copy</button>
+        </div>
+        <div class="acct">
+          <span><strong>CBE:</strong> <span id="cbeAcct">1000368749487</span></span>
+          <button class="chip" onclick="copyText('1000368749487')">Copy</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Deposit (20 – 20,000 ETB)</h2>
+        <select id="depMethod">
+          <option value="TELEBIRR">Telebirr</option>
+          <option value="CBE">CBE</option>
+        </select>
+        <input id="depAmount" type="number" min="20" max="20000" placeholder="Amount (ETB)" />
+        <input id="depTxId" type="text" placeholder="Transaction ID / Reference" />
+        <button class="btn" id="depBtn">Submit Deposit</button>
+      </div>
+
+      <div class="card">
+        <h2>Withdraw (200 – 50,000 ETB)</h2>
+        <select id="wdMethod">
+          <option value="TELEBIRR">Telebirr</option>
+          <option value="CBE">CBE</option>
+        </select>
+        <input id="wdAmount" type="number" min="200" max="50000" placeholder="Amount (ETB)" />
+        <input id="wdDest" type="text" placeholder="Your Telebirr phone or CBE account" />
+        <button class="btn sec" id="wdBtn">Request Withdrawal</button>
+      </div>
+    </section>
+
+    <section class="page" id="page-balance">
+      <div class="card">
+        <h2>Balance Overview</h2>
+        <div class="stats">
+          <div class="stat"><div class="k">Available Balance</div><div class="v" id="statAvail">0.00</div></div>
+          <div class="stat"><div class="k">Locked in Escrow</div><div class="v" id="statLocked">0.00</div></div>
+          <div class="stat"><div class="k">Winner Payout</div><div class="v">80%</div></div>
+          <div class="stat"><div class="k">Platform Fee</div><div class="v">20%</div></div>
+        </div>
+        <button class="btn sec" id="refreshBtn">Refresh Balance</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="viewer" id="viewer">
+    <div class="viewer-top">
+      <span id="viewerTitle">Match</span>
+      <span id="viewerMatchId">-</span>
+      <button class="chip" id="closeViewerBtn">Close</button>
+    </div>
+    <iframe id="gameFrame" allow="autoplay; clipboard-write"></iframe>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <nav class="nav">
+    <button class="active" data-page="games">Games</button>
+    <button data-page="wallet">Wallet</button>
+    <button data-page="balance">Balance</button>
+  </nav>
+
+  <script>
+    const GAMES = [
+      { name: 'Monster Jump', file: 'monster-jump-online (6).html', mode: 'PvP Arcade' },
+      { name: 'Gate Rusher', file: 'gate-rusher-online.html', mode: 'PvP Runner' },
+      { name: 'Knife Master', file: 'knife-master-online (2).html', mode: 'PvP Reflex' },
+      { name: 'Jet Bots', file: 'jet-bots-online.html', mode: 'PvP Arena' },
+      { name: 'Air Hockey', file: 'air-hockey-online.html', mode: '1v1 Table' },
+      { name: 'Car Race PvP', file: 'car-race-gif.html', mode: 'PvP Race' },
+      { name: 'Neon Tic Tac Toe', file: 'tic-tac-toe-online.html', mode: '1v1 Board' },
+      { name: 'Twelve Ball Lounge', file: 'pool-12-online (2).html', mode: '1v1 Pool' }
+    ];
+
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const initData = (tg && tg.initData) || '';
+    const devUserId = new URLSearchParams(location.search).get('devUser') || '';
+    let currentUserId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && String(tg.initDataUnsafe.user.id)) || devUserId || '';
+    let activeMatchId = null;
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      toast('Copied: ' + txt);
+    }
+
+    function showPage(page) {
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + page));
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+    }
+
+    document.querySelectorAll('.nav button').forEach(btn => {
+      btn.addEventListener('click', () => showPage(btn.dataset.page));
+    });
+
+    function getStake() {
+      const val = Number(document.getElementById('stakeInput').value);
+      if (!Number.isFinite(val) || val < 20 || val > 10000) {
+        toast('Stake must be between 20 and 10,000 ETB');
+        return null;
+      }
+      return val;
+    }
+
+    document.querySelectorAll('#presets .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#presets .chip').forEach(c => c.classList.remove('on'));
+        chip.classList.add('on');
+        document.getElementById('stakeInput').value = chip.dataset.stake;
+      });
+    });
+
+    const socket = io({ auth: { initData, userId: devUserId } });
+
+    socket.on('connect', () => {
+      document.getElementById('userLabel').textContent = currentUserId ? `ID: ${currentUserId}` : 'Connected';
+      fetchMe();
+    });
+
+    socket.on('lidon:match_ready', ({ matchId, gameFile, stake }) => {
+      toast(`Match ${matchId} ready (${stake} ETB)`);
+      openGame(gameFile, matchId, stake);
+    });
+
+    socket.on('lidon:settled', ({ matchId, settlement }) => {
+      if (settlement?.draw) {
+        toast(`Match ${matchId}: Draw — stakes refunded`);
+      } else if (settlement) {
+        toast(`Winner ${settlement.winnerId}: ${settlement.winnerPayout} ETB (80/20)`);
+      }
+      fetchMe();
+    });
+
+    function openGame(file, matchId, stake) {
+      activeMatchId = matchId;
+      const viewer = document.getElementById('viewer');
+      const frame = document.getElementById('gameFrame');
+      document.getElementById('viewerTitle').textContent = file.replace('.html', '');
+      document.getElementById('viewerMatchId').textContent = matchId ? `Match: ${matchId}` : 'Free View';
+      frame.src = encodeURI(file);
+      viewer.classList.add('open');
+
+      frame.onload = () => {
+        frame.contentWindow?.postMessage({
+          type: 'LIDON_MATCH_START',
+          matchId,
+          stake,
+          userId: currentUserId
+        }, '*');
+      };
+    }
+
+    document.getElementById('closeViewerBtn').addEventListener('click', () => {
+      document.getElementById('viewer').classList.remove('open');
+      document.getElementById('gameFrame').src = 'about:blank';
+      activeMatchId = null;
+      fetchMe();
+    });
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || data.type !== 'LIDON_MATCH_RESULT') return;
+      const matchId = data.matchId || activeMatchId;
+      if (!matchId) return;
+      socket.emit('lidon:report_result', {
+        matchId,
+        winnerId: data.winnerId,
+        isDraw: Boolean(data.isDraw)
+      }, (res) => {
+        if (!res?.ok) toast(res?.error || 'Result pending/disputed');
+        else fetchMe();
+      });
+    });
+
+    function renderGames() {
+      const grid = document.getElementById('gamesGrid');
+      grid.innerHTML = GAMES.map((g, i) => `
+        <div class="game-card">
+          <div>
+            <div class="game-title">${g.name}</div>
+            <div class="game-meta">${g.mode} · 20–10,000 ETB</div>
+          </div>
+          <div class="row-actions">
+            <button class="btn" onclick="createMatch(${i})">Create PvP</button>
+            <button class="btn sec" onclick="openGame('${g.file}', null, 0)">Open</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.createMatch = function(index) {
+      const stake = getStake();
+      if (!stake) return;
+      const g = GAMES[index];
+      socket.emit('lidon:create_match', { gameFile: g.file, stake }, (res) => {
+        if (!res?.ok) return toast(res?.error || 'Failed to create match');
+        document.getElementById('joinMatchInput').value = res.matchId;
+        toast(`Match created: ${res.matchId}`);
+        openGame(g.file, res.matchId, stake);
+        fetchMe();
+      });
+    };
+
+    document.getElementById('joinByIdBtn').addEventListener('click', () => {
+      const matchId = document.getElementById('joinMatchInput').value.trim();
+      if (!matchId) return toast('Enter a Match ID');
+      socket.emit('lidon:join_match', { matchId }, (res) => {
+        if (!res?.ok) return toast(res?.error || 'Unable to join match');
+        openGame(res.gameFile, res.matchId, res.stake);
+        fetchMe();
+      });
+    });
+
+    async function api(url, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (initData) headers['x-telegram-init-data'] = initData;
+      const payload = body ? { ...body, userId: devUserId || undefined } : undefined;
+      const r = await fetch(url, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body: payload ? JSON.stringify(payload) : undefined
+      });
+      return r.json();
+    }
+
+    async function fetchMe() {
+      const res = await api('/api/me');
+      if (!res?.ok || !res.user) return;
+      currentUserId = String(res.user.id);
+      document.getElementById('userLabel').textContent = `${res.user.firstName} · ID ${currentUserId}`;
+      document.getElementById('balPill').textContent = `${Number(res.user.balance).toFixed(2)} ETB`;
+      document.getElementById('statAvail').textContent = Number(res.user.balance).toFixed(2);
+      document.getElementById('statLocked').textContent = Number(res.user.locked).toFixed(2);
+    }
+
+    document.getElementById('depBtn').addEventListener('click', async () => {
+      const method = document.getElementById('depMethod').value;
+      const amount = Number(document.getElementById('depAmount').value);
+      const txId = document.getElementById('depTxId').value.trim();
+      const res = await api('/api/wallet/deposit', { method, amount, txId });
+      toast(res.ok ? 'Deposit submitted for approval' : (res.error || 'Deposit failed'));
+    });
+
+    document.getElementById('wdBtn').addEventListener('click', async () => {
+      const method = document.getElementById('wdMethod').value;
+      const amount = Number(document.getElementById('wdAmount').value);
+      const destination = document.getElementById('wdDest').value.trim();
+      const res = await api('/api/wallet/withdraw', { method, amount, destination });
+      toast(res.ok ? 'Withdrawal request sent' : (res.error || 'Withdrawal failed'));
+      fetchMe();
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', fetchMe);
+
+    renderGames();
+    fetchMe();
+  </script>
+</body>
+</html>
